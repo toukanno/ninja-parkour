@@ -1,1 +1,128 @@
-<\!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>忍者パルクールアクションゲーム</title><style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Noto Sans JP',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem}h1{font-size:2.5rem;margin-bottom:.5rem}.sub{color:#94a3b8;margin-bottom:2rem}.badge{display:inline-block;padding:.4rem 1rem;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.3);border-radius:999px;color:#38bdf8;font-size:.85rem;margin-bottom:1.5rem}.desc{max-width:400px;color:#94a3b8;line-height:1.8}.wip{margin-top:2rem;padding:1rem 2rem;background:rgba(255,255,255,.05);border-radius:8px;font-size:.85rem;color:#64748b}</style></head><body><div style="font-size:4rem;margin-bottom:1rem">🚧</div><h1>🥷 忍者パルクール 忍者パルクールアクションゲーム</h1><p class="sub">ninja-parkour</p><div class="badge">開発中</div><p class="desc">このアプリは現在開発中です。もうすぐ遊べるようになります！</p><div class="wip">🛠 Under Construction — Coming Soon</div></body></html>
+<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>忍者パルクール</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;background:#0a0a0a;color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+h1{font-size:1.3rem;padding:8px;color:#a78bfa;text-align:center}
+.hud{display:flex;gap:20px;padding:6px 16px;font-size:.9rem;font-weight:600}
+.hud span{color:#94a3b8}
+.hud em{font-style:normal;color:#fbbf24}
+canvas{border-radius:8px;max-width:100%;touch-action:none}
+#start-screen{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;z-index:10;background:rgba(0,0,0,.85);padding:40px;border-radius:20px;border:1px solid rgba(167,139,250,.3)}
+#start-screen h2{font-size:1.8rem;color:#a78bfa;margin-bottom:10px}
+#start-screen p{color:#94a3b8;margin-bottom:20px;font-size:.9rem}
+#start-screen button{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:none;padding:14px 40px;border-radius:12px;font-size:1.1rem;font-weight:700;cursor:pointer;font-family:inherit}
+.over{color:#f87171 !important}
+</style></head><body>
+<h1>忍者パルクール</h1>
+<div class="hud"><span>スコア: <em id="score">0</em></span><span>最高: <em id="best">0</em></span></div>
+<canvas id="c"></canvas>
+<div id="start-screen"><h2>忍者パルクール</h2><p>タップ/クリック/スペースでジャンプ！<br>二段ジャンプも可能！</p><button onclick="startGame()">スタート</button></div>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+let W,H;function resize(){W=canvas.width=Math.min(window.innerWidth,800);H=canvas.height=Math.min(window.innerHeight-60,500)}
+resize();window.addEventListener('resize',resize);
+const GROUND=0.8,GRAVITY=0.6,JUMP=-12,ninja={x:80,y:0,vy:0,w:30,h:40,jumps:0,maxJumps:2,running:true};
+let obstacles=[],particles=[],score=0,best=0,speed=5,frameCount=0,gameOver=false,started=false;
+function spawnObstacle(){
+  const types=[{w:25,h:40,emoji:'🪨'},{w:30,h:55,emoji:'🌵'},{w:20,h:30,emoji:'🔥'}];
+  const t=types[Math.floor(Math.random()*types.length)];
+  obstacles.push({x:W+20,y:H*GROUND-t.h,w:t.w,h:t.h,emoji:t.emoji});
+}
+function spawnParticle(x,y){for(let i=0;i<5;i++)particles.push({x,y,vx:(Math.random()-.5)*3,vy:-Math.random()*4,life:30,color:`hsl(${270+Math.random()*40},80%,70%)`})}
+function jump(){
+  if(gameOver){startGame();return}
+  if(ninja.jumps<ninja.maxJumps){ninja.vy=JUMP+(ninja.jumps*2);ninja.jumps++;spawnParticle(ninja.x,ninja.y+ninja.h)}
+}
+function drawNinja(){
+  const x=ninja.x,y=ninja.y;
+  ctx.fillStyle='#1a1a2e';ctx.fillRect(x-2,y-2,ninja.w+4,ninja.h+4);
+  ctx.fillStyle='#6d28d9';ctx.fillRect(x,y,ninja.w,ninja.h);
+  ctx.fillStyle='#a78bfa';ctx.fillRect(x,y,ninja.w,12);
+  ctx.fillStyle='#fff';ctx.fillRect(x+8,y+4,6,4);ctx.fillRect(x+18,y+4,6,4);
+  ctx.fillStyle='#c084fc';
+  const legOffset=Math.sin(frameCount*.3)*5;
+  ctx.fillRect(x+5,y+ninja.h,8,legOffset>0?legOffset:0);
+  ctx.fillRect(x+17,y+ninja.h,8,legOffset<0?-legOffset:0);
+  // scarf
+  ctx.strokeStyle='#ef4444';ctx.lineWidth=3;ctx.beginPath();
+  ctx.moveTo(x+ninja.w,y+8);
+  for(let i=1;i<=3;i++)ctx.lineTo(x+ninja.w+i*8,y+8+Math.sin(frameCount*.15+i)*4);
+  ctx.stroke();
+}
+function update(){
+  if(!started)return;
+  frameCount++;
+  speed=5+Math.floor(score/500)*.5;
+  // ninja physics
+  ninja.vy+=GRAVITY;ninja.y+=ninja.vy;
+  const ground=H*GROUND-ninja.h;
+  if(ninja.y>=ground){ninja.y=ground;ninja.vy=0;ninja.jumps=0}
+  // obstacles
+  if(frameCount%Math.max(40,80-score/10)===0)spawnObstacle();
+  obstacles.forEach(o=>{o.x-=speed});
+  obstacles=obstacles.filter(o=>{
+    if(o.x+o.w<0){score+=10;return false}
+    return true;
+  });
+  // collision
+  obstacles.forEach(o=>{
+    if(ninja.x+ninja.w-5>o.x&&ninja.x+5<o.x+o.w&&ninja.y+ninja.h>o.y&&ninja.y<o.y+o.h){
+      gameOver=true;if(score>best){best=score;document.getElementById('best').textContent=best}
+    }
+  });
+  // particles
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.15;p.life--});
+  particles=particles.filter(p=>p.life>0);
+  document.getElementById('score').textContent=score;
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  // bg gradient
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#0f0520');grad.addColorStop(1,'#1a0a30');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+  // stars
+  for(let i=0;i<30;i++){
+    const sx=(i*137+frameCount*.2)%W,sy=(i*97)%((H*GROUND)-20);
+    ctx.fillStyle=`rgba(255,255,255,${.3+Math.sin(frameCount*.05+i)*.2})`;
+    ctx.fillRect(sx,sy,2,2);
+  }
+  // moon
+  ctx.fillStyle='#fef3c7';ctx.beginPath();ctx.arc(W-80,60,30,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#0f0520';ctx.beginPath();ctx.arc(W-70,55,28,0,Math.PI*2);ctx.fill();
+  // mountains
+  ctx.fillStyle='#1e1045';
+  ctx.beginPath();ctx.moveTo(0,H*GROUND);
+  for(let i=0;i<=W;i+=60)ctx.lineTo(i,H*GROUND-40-Math.sin(i*.01+1)*30);
+  ctx.lineTo(W,H*GROUND);ctx.fill();
+  // ground
+  ctx.fillStyle='#2d1a4e';ctx.fillRect(0,H*GROUND,W,H*.2);
+  ctx.strokeStyle='#4c1d95';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,H*GROUND);ctx.lineTo(W,H*GROUND);ctx.stroke();
+  // obstacles
+  ctx.font='28px serif';obstacles.forEach(o=>ctx.fillText(o.emoji,o.x,o.y+o.h-5));
+  // ninja
+  drawNinja();
+  // particles
+  particles.forEach(p=>{ctx.globalAlpha=p.life/30;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4)});
+  ctx.globalAlpha=1;
+  // game over
+  if(gameOver){
+    ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#f87171';ctx.font='bold 36px system-ui';ctx.textAlign='center';
+    ctx.fillText('ゲームオーバー',W/2,H/2-20);
+    ctx.fillStyle='#94a3b8';ctx.font='16px system-ui';
+    ctx.fillText(`スコア: ${score}  |  タップでリトライ`,W/2,H/2+20);
+    ctx.textAlign='start';
+  }
+}
+function loop(){update();draw();requestAnimationFrame(loop)}
+function startGame(){
+  document.getElementById('start-screen').style.display='none';
+  score=0;frameCount=0;gameOver=false;started=true;speed=5;
+  ninja.y=H*GROUND-ninja.h;ninja.vy=0;ninja.jumps=0;
+  obstacles=[];particles=[];
+}
+document.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();jump()}});
+canvas.addEventListener('pointerdown',jump);
+loop();
+</script></body></html>
