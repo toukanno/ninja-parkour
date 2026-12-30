@@ -19,3 +19,11 @@ open index.html
 
 - ブラウザだけで完結する忍者パルクールアプリ
 - データはlocalStorageに保存（該当する場合）
+
+## デモ
+
+https://toukanno.github.io/ninja-parkour/
+
+## ライセンス
+
+[MIT License](LICENSE)
